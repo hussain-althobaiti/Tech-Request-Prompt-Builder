@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tech Request Builder</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+    <meta name="description" content="أداة احترافية لبناء طلبات تقنية ورسائل واضحة بسرعة وبأسلوب منظم.">
+    <meta name="keywords" content="Tech Request, Prompt Builder, طلب تقني, مولد رسائل, Jira, Slack, بريد">
+    <meta name="author" content="حسين الثبيتي">
+    <meta property="og:title" content="Tech Request Builder">
+    <meta property="og:description" content="أنشئ طلبات تقنية ورسائل احترافية بسرعة وبوضوح.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ar_SA">
+    <meta property="og:site_name" content="Tech Request Builder">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Tech Request Builder">
+    <meta name="twitter:description" content="أداة احترافية لبناء طلبات تقنية ورسائل واضحة بسرعة وبأسلوب منظم.">
+    
+    <!-- Tailwind CSS (Local) -->
+    <script src="./assets/vendor/tailwindcss.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    
+    <!-- Local Fonts (optional). Place files under ./assets/fonts/ -->
+    <style>
+        @font-face {
+            font-family: 'Cairo';
+            src: url('./assets/fonts/Cairo-Regular.woff2') format('woff2');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Cairo';
+            src: url('./assets/fonts/Cairo-SemiBold.woff2') format('woff2');
+            font-weight: 600;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Cairo';
+            src: url('./assets/fonts/Cairo-Bold.woff2') format('woff2');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Inter';
+            src: url('./assets/fonts/Inter-Regular.woff2') format('woff2');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Inter';
+            src: url('./assets/fonts/Inter-SemiBold.woff2') format('woff2');
+            font-weight: 600;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Inter';
+            src: url('./assets/fonts/Inter-Bold.woff2') format('woff2');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+    </style>
+
+    <style>
+        body { font-family: 'Cairo', 'Inter', sans-serif; }
+        textarea::-webkit-scrollbar { width: 6px; }
+        textarea::-webkit-scrollbar-track { background: transparent; }
+        textarea::-webkit-scrollbar-thumb { background: #c7c7cc; border-radius: 3px; }
+
+        .dark textarea::-webkit-scrollbar-thumb { background: #4b5563; }
+
+        /* Modal Animation */
+        .modal-enter { opacity: 0; transform: scale(0.95); }
+        .modal-enter-active { opacity: 1; transform: scale(1); transition: all 200ms ease-out; }
+
+        /* Hide Scrollbar */
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Loading state */
+        #loading-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f9fafb;
+            z-index: 9999;
+        }
+        .dark #loading-indicator { background: #030712; }
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #e5e7eb;
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+
+    <!-- React & ReactDOM (Local) -->
+    <script src="./assets/vendor/react.production.min.js"></script>
+    <script src="./assets/vendor/react-dom.production.min.js"></script>
+
+    <!-- Babel for JSX (Local) -->
+    <script src="./assets/vendor/babel.min.js"></script>
+
+    <!-- Lucide Icons (Local) -->
+    <script src="./assets/vendor/lucide.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-200 text-sm">
+
+    <div id="root">
+        <div id="loading-indicator">
+            <div class="loading-spinner"></div>
+        </div>
+    </div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+        const { createRoot } = ReactDOM;
+
+        // Create React icon components from Lucide
+        const createLucideIcon = (name) => {
+            return ({ size = 24, className = '', ...props }) => {
+                const ref = useRef(null);
+                useEffect(() => {
+                    if (ref.current) {
+                        ref.current.innerHTML = '';
+                        // Use lucide.createIcons to render individual icons
+                        const iconElement = document.createElement('i');
+                        iconElement.setAttribute('data-lucide', name);
+                        iconElement.style.width = size + 'px';
+                        iconElement.style.height = size + 'px';
+                        if (className) iconElement.className = className;
+                        ref.current.appendChild(iconElement);
+                        lucide.createIcons({ nodes: [iconElement] });
+                    }
+                }, [size, className]);
+                return <span ref={ref} style={{display: 'inline-flex', alignItems: 'center'}} {...props}></span>;
+            };
+        };
+
+        const Copy = createLucideIcon('copy');
+        const MessageSquare = createLucideIcon('message-square');
+        const FileText = createLucideIcon('file-text');
+        const Send = createLucideIcon('send');
+        const Zap = createLucideIcon('zap');
+        const RotateCcw = createLucideIcon('rotate-ccw');
+        const Globe = createLucideIcon('globe');
+        const Reply = createLucideIcon('reply');
+        const PlusCircle = createLucideIcon('plus-circle');
+        const AlertTriangle = createLucideIcon('alert-triangle');
+        const Smile = createLucideIcon('smile');
+        const Briefcase = createLucideIcon('briefcase');
+        const Heart = createLucideIcon('heart');
+        const X = createLucideIcon('x');
+        const Info = createLucideIcon('info');
+        const Coffee = createLucideIcon('coffee');
+        const AlignLeft = createLucideIcon('align-left');
+        const AlignCenter = createLucideIcon('align-center');
+        const AlignJustify = createLucideIcon('align-justify');
+        const Volume2 = createLucideIcon('volume-2');
+        const StopCircle = createLucideIcon('stop-circle');
+        const Mic = createLucideIcon('mic');
+        const MicOff = createLucideIcon('mic-off');
+        const History = createLucideIcon('history');
+        const Clock = createLucideIcon('clock');
+        const ExternalLink = createLucideIcon('external-link');
+        const ArrowRight = createLucideIcon('arrow-right');
+        const Settings = createLucideIcon('settings');
+        const Save = createLucideIcon('save');
+        const LayoutTemplate = createLucideIcon('layout-template');
+        const Moon = createLucideIcon('moon');
+        const Sun = createLucideIcon('sun');
+        const Activity = createLucideIcon('activity');
+        const Tag = createLucideIcon('tag');
+        const CheckSquare = createLucideIcon('check-square');
+        const Square = createLucideIcon('square');
+        const Sparkles = createLucideIcon('sparkles');
+        const User = createLucideIcon('user');
+        const Users = createLucideIcon('users');
+        const Plus = createLucideIcon('plus');
+        const Minus = createLucideIcon('minus');
+        const ChevronDown = createLucideIcon('chevron-down');
+        const ChevronUp = createLucideIcon('chevron-up');
+
+        // --- History Modal Component (Compact) ---
+        const HistoryModal = ({ isOpen, onClose, history, onRestore, onClear }) => {
+            if (!isOpen) return null;
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col modal-enter-active border dark:border-gray-800">
+                        <div className="p-3 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50 rounded-t-xl">
+                            <h3 className="font-bold text-base flex items-center gap-2 text-indigo-700 dark:text-indigo-400">
+                                <History size={18} /> السجل
+                            </h3>
+                            <button onClick={onClose} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-800 rounded-full transition-colors text-gray-500">
+                                <X size={18} />
+                            </button>
+                        </div>
+                        
+                        <div className="overflow-y-auto p-3 flex-1 space-y-2">
+                            {history.length === 0 ? (
+                                <div className="text-center text-gray-400 py-8">
+                                    <Clock size={32} className="mx-auto mb-2 opacity-20" />
+                                    <p className="text-xs">فارغ</p>
+                                </div>
+                            ) : (
+                                history.map((item) => (
+                                    <div key={item.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-2 hover:border-indigo-300 dark:hover:border-indigo-500 bg-white dark:bg-gray-800">
+                                        <div className="flex justify-between items-start mb-1">
+                                            <span className="text-[10px] font-bold px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded-full text-gray-600 dark:text-gray-300">
+                                                {item.mode}
+                                            </span>
+                                            <span className="text-[9px] text-gray-400">{item.timestamp}</span>
+                                        </div>
+                                        <p className="text-[10px] text-gray-600 dark:text-gray-400 line-clamp-1 font-mono bg-gray-50 dark:bg-gray-900/50 p-1 rounded mb-1">
+                                            {item.text}
+                                        </p>
+                                        <button 
+                                            onClick={() => onRestore(item)}
+                                            className="w-full text-[10px] bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 py-1 rounded font-bold hover:bg-indigo-100 flex items-center justify-center gap-1"
+                                        >
+                                            <RotateCcw size={10} /> استعادة
+                                        </button>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                        {history.length > 0 && (
+                            <div className="p-2 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 rounded-b-xl">
+                                <button onClick={onClear} className="w-full text-[10px] text-red-500 hover:text-red-700 py-1">مسح الكل</button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        function TechRequestBuilder() {
+            // --- States ---
+            const [requestType, setRequestType] = useState('new');
+            const [inputText, setInputText] = useState('');
+            const [originalMessage, setOriginalMessage] = useState('');
+            const [outputMode, setOutputMode] = useState('slack');
+            const [targetLanguage, setTargetLanguage] = useState('english');
+            const [style, setStyle] = useState('Professional'); 
+            const [length, setLength] = useState('Medium');
+            const [generatedPrompt, setGeneratedPrompt] = useState('');
+            const [copied, setCopied] = useState(false);
+            const [isSpeaking, setIsSpeaking] = useState(false);
+            const [listeningField, setListeningField] = useState(null);
+            
+            // Enhancers & Persona & Advanced
+            const [selectedEnhancers, setSelectedEnhancers] = useState([]);
+            const [persona, setPersona] = useState('General');
+            const [showAdvanced, setShowAdvanced] = useState(false);
+
+            // Dark Mode & Context & History
+            const [isDarkMode, setIsDarkMode] = useState(false);
+            const [projectContext, setProjectContext] = useState('');
+            const [showContext, setShowContext] = useState(false);
+            const [history, setHistory] = useState([]);
+            const [showHistory, setShowHistory] = useState(false);
+
+            const recognitionRef = useRef(null);
+            const hasSpeechSupport = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
+
+            // --- Effects (Loaders) ---
+            useEffect(() => {
+                const savedMode = localStorage.getItem('techRequestDarkMode');
+                if (savedMode) setIsDarkMode(savedMode === 'true');
+                else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setIsDarkMode(true);
+            }, []);
+
+            useEffect(() => {
+                if (isDarkMode) document.documentElement.classList.add('dark');
+                else document.documentElement.classList.remove('dark');
+                localStorage.setItem('techRequestDarkMode', isDarkMode);
+            }, [isDarkMode]);
+
+            useEffect(() => {
+                const savedHistory = localStorage.getItem('techRequestHistory');
+                if (savedHistory) try { setHistory(JSON.parse(savedHistory)); } catch (e) {}
+                const savedContext = localStorage.getItem('techRequestProjectContext');
+                if (savedContext) setProjectContext(savedContext);
+            }, []);
+
+            const handleContextChange = (e) => {
+                const val = e.target.value;
+                setProjectContext(val);
+                localStorage.setItem('techRequestProjectContext', val);
+            };
+
+            // Templates & Snippets & Options
+            const templates = [
+                { label: 'Bug Report', icon: '🐞', text: 'المشكلة: .. \nالخطوات: 1.. \nالمتوقع: ..' },
+                { label: 'Feature Request', icon: '✨', text: 'الميزة: .. \nالهدف: ..' },
+                { label: 'Status Update', icon: '📢', text: 'إنجازات: .. \nالمتبقي: ..' },
+            ];
+            const applyTemplate = (text) => setInputText(text);
+
+            const snippets = [
+                { id: 'urgent', text: '[Urgent Fix 🚨]' },
+                { id: 'review', text: '[Code Review Request 🧐]' },
+                { id: 'prod', text: '[Ready For Production 🚀]' },
+                { id: 'refactor', text: '[Refactor Request 🛠️]' },
+                { id: 'bug', text: '[Bug Fix 🐛]' },
+                { id: 'docs', text: '[Documentation Update 📄]' }
+            ];
+            const addSnippet = (text) => setInputText(prev => prev + (prev ? ' ' : '') + text);
+            
+            // Reverted to Full Labels
+            const personas = [
+                { id: 'General', label: 'مساعد عام', icon: '🤖', prompt: 'Act as a helpful technical assistant.' },
+                { id: 'SeniorDev', label: 'مطور خبير (Senior Dev)', icon: '👨‍💻', prompt: 'Act as a Senior Software Engineer. Focus on clean code, scalability, and best practices.' },
+                { id: 'PM', label: 'مدير منتج (PM)', icon: '👔', prompt: 'Act as a Product Manager. Focus on user value, business goals, and clarity.' },
+                { id: 'QA', label: 'مختبر جودة (QA)', icon: '🧪', prompt: 'Act as a QA Engineer. Focus on edge cases, reproduction steps, and testing scenarios.' },
+                { id: 'Marketer', label: 'مسوق تقني', icon: '📣', prompt: 'Act as a Technical Marketer. Focus on benefits and engaging language.' }
+            ];
+            
+            // Reverted to Full Labels
+            const enhancerOptions = [
+                { id: 'cot', label: 'فكر خطوة بخطوة', text: '- Think through this step-by-step and explain your reasoning.', icon: '🧠' },
+                { id: 'ask', label: 'اسألني للتوضيح', text: '- Ask clarifying questions if the request is ambiguous before generating the final answer.', icon: '❓' },
+                { id: 'table', label: 'اجعلها في جدول', text: '- Format the output as a clear Markdown table.', icon: '📊' },
+                { id: 'points', label: 'نقاط واضحة', text: '- Use clear bullet points for the response.', icon: '📝' }
+            ];
+            const toggleEnhancer = (id) => setSelectedEnhancers(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+
+            // STT
+            const toggleListening = (field) => {
+                if (listeningField === field) {
+                    if (recognitionRef.current) recognitionRef.current.stop();
+                    setListeningField(null);
+                } else {
+                    if (!hasSpeechSupport) { alert("المتصفح لا يدعم الصوت"); return; }
+                    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    const recognition = new SpeechRecognition();
+                    recognition.lang = 'ar-SA';
+                    recognition.continuous = false;
+                    recognition.onstart = () => setListeningField(field);
+                    recognition.onend = () => setListeningField(null);
+                    recognition.onresult = (e) => {
+                        const t = e.results[0][0].transcript;
+                        if (t) field === 'main' ? setInputText(prev => prev + ' ' + t) : setOriginalMessage(prev => prev + ' ' + t);
+                    };
+                    recognitionRef.current = recognition;
+                    recognition.start();
+                }
+            };
+
+            // Generate Logic (Full Sentences)
+            const generatePrompt = () => {
+                const selectedPersona = personas.find(p => p.id === persona);
+                let promptPrefix = `${selectedPersona.prompt}\n`;
+                
+                let langInstruction = targetLanguage === 'arabic' ? "in professional Arabic" : 
+                                      targetLanguage === 'hybrid' ? "in a professional mix of Arabic and English" : 
+                                      "in professional technical English";
+
+                let styleInstruction = `Maintain a ${style} tone.`;
+                let lengthInstruction = length === 'Short' ? "Keep the response very short and concise." : 
+                                        length === 'Long' ? "Provide a detailed and comprehensive response." : 
+                                        "Keep the response concise.";
+                
+                let contextSection = projectContext.trim() ? `\n--- PROJECT CONTEXT ---\n${projectContext}\n-----------------------` : "";
+                
+                let formatInstruction = "";
+                if (outputMode === 'email') formatInstruction = `\n**FORMAT:** Please structure this as a professional Email (Subject & Body).`;
+                else if (outputMode === 'jira') formatInstruction = `\n**FORMAT:** Please structure this as a Jira Ticket (Title & Description).`;
+                else if (outputMode === 'slack') formatInstruction = `\n**FORMAT:** Format this as a clear Slack message.`;
+
+                let content = requestType === 'reply' 
+                    ? `Please draft a reply ${langInstruction} to the following message:\n"${originalMessage}"\n\nKey points to cover:\n"${inputText}"\n\n${styleInstruction} ${lengthInstruction}`
+                    : `Please write a ${outputMode === 'slack' ? 'Slack message' : outputMode === 'jira' ? 'Jira ticket' : 'text'} ${langInstruction} for the following task:\n"${inputText}"\n\n${styleInstruction} ${lengthInstruction}`;
+
+                let enhancersInstruction = selectedEnhancers.length > 0 ? "\n\n**Additional Instructions:**\n" + selectedEnhancers.map(id => enhancerOptions.find(e => e.id === id).text).join("\n") : "";
+
+                const fullPrompt = `${promptPrefix}${contextSection}${formatInstruction}\n\n${content}${enhancersInstruction}`;
+                setGeneratedPrompt(fullPrompt);
+                setCopied(false);
+
+                const newEntry = { 
+                    id: Date.now(), 
+                    text: fullPrompt, 
+                    mode: outputMode, 
+                    timestamp: new Date().toLocaleTimeString('ar-SA'),
+                    originalInput: inputText,
+                    originalMsg: originalMessage,
+                    type: requestType
+                };
+                
+                const updatedHistory = [newEntry, ...history].slice(0, 30);
+                setHistory(updatedHistory);
+                localStorage.setItem('techRequestHistory', JSON.stringify(updatedHistory));
+            };
+
+            // Helpers (Missing Functions Added Here)
+            const handleReset = () => {
+                setInputText(''); 
+                setOriginalMessage(''); 
+                setGeneratedPrompt(''); 
+                setCopied(false);
+                if (isSpeaking) { window.speechSynthesis.cancel(); setIsSpeaking(false); }
+            };
+
+            const clearHistory = () => {
+                if (confirm('هل أنت متأكد من مسح السجل؟')) {
+                    setHistory([]);
+                    localStorage.removeItem('techRequestHistory');
+                }
+            };
+
+            const restoreHistoryItem = (item) => {
+                setGeneratedPrompt(item.text);
+                if (item.originalInput) setInputText(item.originalInput);
+                if (item.originalMsg) setOriginalMessage(item.originalMsg);
+                if (item.type) setRequestType(item.type);
+                if (item.mode) setOutputMode(item.mode);
+                setShowHistory(false);
+            };
+
+            const handleCopy = () => {
+                navigator.clipboard.writeText(generatedPrompt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+            };
+            const handleSpeak = () => {
+                if (isSpeaking) { window.speechSynthesis.cancel(); setIsSpeaking(false); return; }
+                const u = new SpeechSynthesisUtterance(generatedPrompt);
+                u.lang = 'en-US';
+                u.onend = () => setIsSpeaking(false);
+                window.speechSynthesis.speak(u);
+                setIsSpeaking(true);
+            };
+            const openAI = (platform) => {
+                const enc = encodeURIComponent(generatedPrompt);
+                if (platform === 'chatgpt') window.open(`https://chatgpt.com/?prompt=${enc}`, '_blank');
+                else { handleCopy(); window.open(platform === 'gemini' ? 'https://gemini.google.com' : 'https://claude.ai', '_blank'); }
+            };
+            const health = (() => {
+                const len = inputText.trim().length;
+                if (len === 0) return { width: '0%', col: 'bg-gray-200' };
+                if (len < 20) return { width: '30%', col: 'bg-red-500' };
+                if (len < 60) return { width: '70%', col: 'bg-yellow-500' };
+                return { width: '100%', col: 'bg-green-500' };
+            })();
+
+            return (
+                <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center p-2 md:p-4 pb-10 transition-colors duration-200 text-sm">
+                
+                {/* Header (Compact) */}
+                <div className="w-full max-w-xl mb-2 flex justify-between items-center">
+                    <button onClick={() => setShowContext(!showContext)} className={`p-1.5 rounded-full border transition-all relative ${showContext ? 'bg-indigo-50 border-indigo-200 text-indigo-600' : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-500'}`}>
+                        <Settings size={16} />
+                        {projectContext && <span className="absolute top-0 right-0 w-2 h-2 bg-green-500 rounded-full border border-white"></span>}
+                    </button>
+                    
+                    <div className="text-center">
+                        <h1 className="text-xl font-bold text-indigo-700 dark:text-indigo-400">Tech Request</h1>
+                    </div>
+
+                    <div className="flex gap-1.5">
+                        <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-1.5 bg-white dark:bg-gray-900 rounded-full border border-gray-200 dark:border-gray-800 text-gray-500 hover:text-yellow-500">
+                            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+                        </button>
+                        <button onClick={() => setShowHistory(true)} className="p-1.5 bg-white dark:bg-gray-900 rounded-full border border-gray-200 dark:border-gray-800 text-gray-500 hover:text-indigo-500 relative">
+                            <History size={16} />
+                            {history.length > 0 && <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full border border-white"></span>}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Context Panel */}
+                {showContext && (
+                    <div className="w-full max-w-xl bg-white dark:bg-gray-900 rounded-lg shadow border border-indigo-100 mb-2 p-2 animate-in fade-in slide-in-from-top-1">
+                        <div className="flex justify-between items-center mb-1">
+                            <span className="text-xs font-bold text-indigo-700">سياق المشروع</span>
+                            <button onClick={() => setShowContext(false)}><X size={14} /></button>
+                        </div>
+                        <textarea className="w-full h-16 p-2 border rounded text-xs bg-gray-50 dark:bg-gray-950 dark:border-gray-800 dark:text-gray-200 resize-none" placeholder="اكتب تفاصيل مشروعك هنا..." value={projectContext} onChange={handleContextChange} />
+                    </div>
+                )}
+
+                <div className="w-full max-w-xl bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-100 dark:border-gray-800 overflow-hidden">
+                    
+                    {/* Tabs (Compact) */}
+                    <div className="flex border-b border-gray-200 dark:border-gray-800">
+                        {[{id:'new', l:'طلب جديد', i:PlusCircle}, {id:'reply', l:'رد على رسالة', i:Reply}].map(t => (
+                            <button key={t.id} onClick={() => setRequestType(t.id)} className={`flex-1 py-3 text-xs font-bold flex items-center justify-center gap-1 transition-colors ${requestType === t.id ? 'bg-white dark:bg-gray-900 text-indigo-600 border-b-2 border-indigo-600' : 'bg-gray-50 dark:bg-gray-950/50 text-gray-500'}`}>
+                                <t.i size={14} /> {t.l}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Main Input Area */}
+                    <div className="p-3 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
+                        {requestType === 'reply' ? (
+                            <div className="space-y-2">
+                                <div className="relative">
+                                    <textarea className="w-full h-16 p-2 pl-8 border rounded-lg text-xs bg-gray-50 dark:bg-gray-950 dark:border-gray-700 resize-none" placeholder="الرسالة المستلمة..." value={originalMessage} onChange={(e) => setOriginalMessage(e.target.value)} />
+                                    <button onClick={() => toggleListening('original')} className={`absolute top-2 left-2 p-1 rounded-full ${listeningField === 'original' ? 'bg-red-100 text-red-600' : 'text-gray-400'}`}><Mic size={14} /></button>
+                                </div>
+                                <div className="relative">
+                                    <textarea className="w-full h-16 p-2 pl-8 border rounded-lg text-xs dark:bg-gray-950 dark:border-gray-700 resize-none" placeholder="ردك..." value={inputText} onChange={(e) => setInputText(e.target.value)} />
+                                    <button onClick={() => toggleListening('main')} className={`absolute top-2 left-2 p-1 rounded-full ${listeningField === 'main' ? 'bg-red-100 text-red-600' : 'text-gray-400'}`}><Mic size={14} /></button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div>
+                                <div className="flex gap-1.5 mb-2 overflow-x-auto scrollbar-hide">
+                                    {templates.map((t) => (
+                                        <button key={t.label} onClick={() => applyTemplate(t.text)} className="flex-shrink-0 text-[10px] bg-indigo-50 text-indigo-700 px-2 py-1.5 rounded border border-indigo-100 whitespace-nowrap hover:bg-indigo-100 transition-colors">{t.icon} {t.label}</button>
+                                    ))}
+                                </div>
+                                <div className="relative">
+                                    <textarea className="w-full h-24 p-2 pl-8 border border-gray-300 dark:border-gray-700 rounded-lg text-xs dark:bg-gray-950 dark:text-gray-200 resize-none" placeholder="اكتب طلبك هنا..." value={inputText} onChange={(e) => setInputText(e.target.value)} />
+                                    <button onClick={() => toggleListening('main')} className={`absolute top-2 left-2 p-1 rounded-full ${listeningField === 'main' ? 'bg-red-100 text-red-600' : 'text-gray-400'}`}><Mic size={14} /></button>
+                                </div>
+                                {/* Compact Snippets */}
+                                <div className="flex gap-1.5 mt-2 overflow-x-auto scrollbar-hide pb-1">
+                                    {snippets.map(s => (
+                                        <button key={s.id} onClick={() => addSnippet(s.text)} className="whitespace-nowrap px-2 py-1 bg-gray-100 dark:bg-gray-800 text-[10px] text-gray-600 dark:text-gray-400 rounded-full border dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">{s.text}</button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Controls Grid (Compact) */}
+                    <div className="p-3 bg-gray-50 dark:bg-gray-900/50 space-y-2">
+                        
+                        {/* Advanced Toggle */}
+                        <button onClick={() => setShowAdvanced(!showAdvanced)} className="w-full flex items-center justify-between p-2.5 bg-white dark:bg-gray-800 border border-indigo-100 dark:border-gray-700 rounded-lg shadow-sm hover:bg-indigo-50 dark:hover:bg-gray-700 transition-colors">
+                            <div className="flex items-center gap-2">
+                                <div className={`p-0.5 rounded-full ${showAdvanced ? 'bg-indigo-100' : 'bg-gray-100'} dark:bg-gray-700`}>{showAdvanced ? <Minus size={12} /> : <Plus size={12} />}</div>
+                                <span className="text-xs font-bold text-gray-700 dark:text-gray-300">خيارات متقدمة (Persona & Enhancers)</span>
+                            </div>
+                            {(persona !== 'General' || selectedEnhancers.length > 0) && !showAdvanced && <span className="text-[9px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Sparkles size={10} /> مفعلة</span>}
+                        </button>
+
+                        {/* Advanced Content */}
+                        {showAdvanced && (
+                            <div className="space-y-3 pt-1 animate-in slide-in-from-top-1">
+                                {/* Personas */}
+                                <div>
+                                    <label className="text-[10px] font-bold text-gray-500 mb-1 block">هوية المتحدث:</label>
+                                    <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+                                        {personas.map(p => (
+                                            <button key={p.id} onClick={() => setPersona(p.id)} className={`flex-shrink-0 px-3 py-1.5 rounded-lg border text-[10px] flex items-center gap-1.5 transition-colors ${persona === p.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'}`}>
+                                                <span>{p.icon}</span><span>{p.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                {/* Enhancers */}
+                                <div>
+                                    <label className="text-[10px] font-bold text-gray-500 mb-1 block">محسنات الأمر:</label>
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                        {enhancerOptions.map(opt => (
+                                            <button key={opt.id} onClick={() => toggleEnhancer(opt.id)} className={`py-1.5 px-2 rounded-lg border text-[10px] flex items-center justify-center gap-1.5 transition-colors ${selectedEnhancers.includes(opt.id) ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'}`}>
+                                                <span>{opt.icon}</span><span>{opt.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Main Settings Grid */}
+                        <div className="grid grid-cols-2 gap-2">
+                            {/* Style & Length */}
+                            <div className="space-y-1.5">
+                                <div className="grid grid-cols-2 gap-1">
+                                    {['Professional', 'Casual', 'Urgent'].map(s => (
+                                        <button key={s} onClick={() => setStyle(s === 'Urgent' ? 'Formal' : s)} className={`py-1.5 text-[10px] rounded border ${style === (s === 'Urgent' ? 'Formal' : s) ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700'}`}>{s}</button>
+                                    ))}
+                                    <div className="grid grid-rows-1 grid-cols-3 gap-0.5 col-span-2 sm:col-span-1">
+                                        {['Short', 'Medium', 'Long'].map(l => (
+                                            <button key={l} onClick={() => setLength(l)} className={`py-1.5 text-[10px] rounded border ${length === l ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700'}`}>{l}</button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                            {/* Format & Lang */}
+                            <div className="space-y-1.5">
+                                <div className="grid grid-cols-2 gap-1">
+                                    {['slack', 'email', 'jira'].map(f => (
+                                        <button key={f} onClick={() => setOutputMode(f)} className={`py-1.5 text-[10px] rounded border capitalize ${outputMode === f ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700'}`}>{f}</button>
+                                    ))}
+                                    <div className="grid grid-rows-1 grid-cols-3 gap-0.5 col-span-2 sm:col-span-1">
+                                        {[{id:'english', l:'En'}, {id:'hybrid', l:'Mix'}, {id:'arabic', l:'Ar'}].map(lang => (
+                                            <button key={lang.id} onClick={() => setTargetLanguage(lang.id)} className={`py-1.5 text-[10px] rounded border ${targetLanguage === lang.id ? 'bg-gray-800 text-white' : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700'}`}>{lang.l}</button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Generate & Health */}
+                        <div className="relative">
+                            <button onClick={generatePrompt} disabled={!inputText.trim()} className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg shadow disabled:bg-gray-300 dark:disabled:bg-gray-700 transition-all active:scale-[0.98]">تجهيز الأمر (Generate Prompt)</button>
+                            <div className={`absolute bottom-0 left-0 h-1 rounded-b-lg transition-all duration-500 ${health.col}`} style={{ width: health.width, backgroundColor: health.width === '0%' ? 'transparent' : '' }}></div>
+                        </div>
+                    </div>
+
+                    {/* Result (Expanded for Readability) */}
+                    {generatedPrompt && (
+                        <div className="p-4 bg-indigo-50 dark:bg-indigo-900/20 border-t border-indigo-100 dark:border-indigo-900/50 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                            <div className="flex justify-between items-center mb-2">
+                                <label className="text-sm font-bold text-indigo-900 dark:text-indigo-300">النتيجة النهائية:</label>
+                                <div className="flex gap-2">
+                                    <button onClick={handleSpeak} className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-md transition-colors" title="قراءة">{isSpeaking ? <StopCircle size={16} /> : <Volume2 size={16} />}</button>
+                                    <button onClick={handleCopy} className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-md transition-colors" title="نسخ">{copied ? <span className="text-xs font-bold text-green-600">تم النسخ</span> : <Copy size={16} />}</button>
+                                    <button onClick={handleReset} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-md transition-colors" title="مسح"><RotateCcw size={16} /></button>
+                                </div>
+                            </div>
+                            
+                            <textarea 
+                                readOnly 
+                                className="w-full h-60 p-4 pl-3 text-sm font-mono bg-white dark:bg-gray-950 border border-indigo-200 dark:border-indigo-900/50 rounded-lg text-gray-700 dark:text-gray-200 focus:outline-none mb-3 shadow-inner resize-y" 
+                                value={generatedPrompt} 
+                            />
+                            
+                            <div className="flex justify-center gap-3">
+                                <button onClick={() => openAI('chatgpt')} className="flex items-center gap-1 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all"><Zap size={12}/> ChatGPT</button>
+                                <button onClick={() => openAI('gemini')} className="flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all"><Zap size={12}/> Gemini</button>
+                                <button onClick={() => openAI('claude')} className="flex items-center gap-1 px-4 py-2 bg-orange-700 hover:bg-orange-800 text-white rounded-lg text-xs font-bold shadow-sm transition-all"><Zap size={12}/> Claude</button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <div className="mt-4 text-[10px] text-gray-500 dark:text-gray-400">
+                    تصميم: <a href="https://hussain-althobaiti.sa" target="_blank" rel="noopener noreferrer" className="text-indigo-600 dark:text-indigo-400 hover:underline">حسين الثبيتي</a>
+                </div>
+
+                {/* History Modal */}
+                <HistoryModal isOpen={showHistory} onClose={() => setShowHistory(false)} history={history} onRestore={restoreHistoryItem} onClear={clearHistory} />
+
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<TechRequestBuilder />);
+    </script>
+</body>
+</html>
